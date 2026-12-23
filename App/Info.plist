@@ -4,12 +4,6 @@
 <dict>
   <key>ITSAppUsesNonExemptEncryption</key>
   <false/>
-  <key>SUFeedURL</key>
-  <string>https://apps.josephpearson.org/mud/appcast.xml</string>
-  <key>SUPublicEDKey</key>
-  <string>SLb8PPG1VxkLUhB+eofc/mUpZlXptWwMdBqXUTKjpjc=</string>
-  <key>SUEnableAutomaticChecks</key>
-  <true/>
   <key>MDItemKeywords</key>
   <string>Markdown, GFM</string>
   <key>LSApplicationCategoryType</key>
@@ -20,7 +14,7 @@
       <key>CFBundleTypeName</key>
       <string>Markdown Document</string>
       <key>CFBundleTypeRole</key>
-      <string>Viewer</string>
+      <string>Editor</string>
       <key>LSHandlerRank</key>
       <string>Alternate</string>
       <key>LSItemContentTypes</key>
@@ -46,7 +40,7 @@
       <key>CFBundleTypeName</key>
       <string>Markdown Dialect</string>
       <key>CFBundleTypeRole</key>
-      <string>Viewer</string>
+      <string>Editor</string>
       <key>LSHandlerRank</key>
       <string>Alternate</string>
       <key>CFBundleTypeExtensions</key>

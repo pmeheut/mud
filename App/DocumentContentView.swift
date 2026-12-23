@@ -14,6 +14,7 @@ struct DocumentContentView: View {
     @ObservedObject var state: DocumentState
     @ObservedObject var findState: FindState
     @ObservedObject var changeTracker: ChangeTracker
+    let editor: SourceEditor
     @ObservedObject private var appState = AppState.shared
 
     @FocusState private var contentFocused: Bool
@@ -34,7 +35,7 @@ struct DocumentContentView: View {
             html: display.html,
             baseURL: model.baseURL,
             contentID: display.contentID,
-            mode: state.mode,
+            mode: state.pageMode,
             theme: displayTheme,
             bodyClasses: renderOptions.htmlClasses,
             zoomLevel: renderOptions.zoomLevel,
@@ -70,6 +71,29 @@ struct DocumentContentView: View {
                 findState.matchInfo = info
             }
         )
+        // Under the editor the page stays loaded, just out of sight.
+        .opacity(state.isEditing ? 0 : 1)
+        .accessibilityHidden(state.isEditing)
+        .focusable()
+        .focusEffectDisabled()
+        .focused($contentFocused)
+        .floatingBarsOverlay(
+            findState: findState,
+            changeTracker: changeTracker,
+            commentsColumnVisible: state.commentsColumnVisible,
+            onSelectChange: { changeIDs in
+                state.webCommands.send(.scrollToChanges(changeIDs))
+            }
+        )
+        // Over the page and its floating bars both: those belong to the page,
+        // and the editor has a find bar of its own.
+        .overlay {
+            if state.isEditing {
+                SourceEditorView(
+                    editor: editor, zoomLevel: state.downModeZoomLevel,
+                    theme: appState.theme)
+            }
+        }
         .safeAreaInset(edge: .top, spacing: 0) {
             // The info bar, between the tab bar and the page. As a safe-area
             // inset it takes space from the WebView rather than covering it,
@@ -86,22 +110,12 @@ struct DocumentContentView: View {
             .animation(
                 reduceMotion ? nil : .easeOut(duration: 0.2), value: state.notice)
         }
-        .focusable()
-        .focusEffectDisabled()
-        .focused($contentFocused)
-        .floatingBarsOverlay(
-            findState: findState,
-            changeTracker: changeTracker,
-            commentsColumnVisible: state.commentsColumnVisible,
-            onSelectChange: { changeIDs in
-                state.webCommands.send(.scrollToChanges(changeIDs))
-            }
-        )
         .frame(minWidth: 500, minHeight: 400)
 
         .onKeyPress(.space) {
             // Let the keystroke reach an in-webview compose textarea.
-            guard !findState.isVisible, !state.isComposingComment else { return .ignored }
+            guard !findState.isVisible, !state.isComposingComment,
+                  !state.isEditing else { return .ignored }
             deferMutation { state.toggleMode() }
             return .handled
         }
@@ -111,8 +125,16 @@ struct DocumentContentView: View {
             return .handled
         }
         .onKeyPress(characters: CharacterSet(charactersIn: "/")) { _ in
-            guard !findState.isVisible, !state.isComposingComment else { return .ignored }
+            guard !findState.isVisible, !state.isComposingComment,
+                  !state.isEditing else { return .ignored }
             NSApp.sendAction(#selector(DocumentWindowController.performFindAction(_:)), to: nil, from: nil)
+            return .handled
+        }
+        .onKeyPress(characters: CharacterSet(charactersIn: "cC")) { press in
+            guard press.modifiers.isSubset(of: [.shift, .capsLock]),
+                  !findState.isVisible, !state.isComposingComment,
+                  !state.isEditing else { return .ignored }
+            deferMutation { state.windowController?.quickComment() }
             return .handled
         }
         .onChange(of: findState.isVisible) { _, isVisible in
@@ -120,6 +142,9 @@ struct DocumentContentView: View {
         }
         .onChange(of: state.mode) { _, _ in
             if findState.isVisible { findState.close() }
+        }
+        .onChange(of: state.isEditing) { _, editing in
+            if !editing { contentFocused = true }
         }
         .onChange(of: state.isComposingComment) { _, composing in
             // When the compose box closes, take keyboard focus back so document
@@ -131,7 +156,8 @@ struct DocumentContentView: View {
             // Reclaim focus so document keyboard shortcuts (space, `/`) keep
             // working — but not while Find or the Comments compose box legitimately
             // owns first responder, or it could never be typed into.
-            if !focused && !findState.isVisible && !state.isComposingComment {
+            if !focused && !findState.isVisible && !state.isComposingComment
+                && !state.isEditing {
                 contentFocused = true
             }
         }

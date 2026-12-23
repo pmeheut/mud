@@ -21,6 +21,9 @@ enum WebCommand {
     /// Open a compose box on the current selection (the toolbar "Comment"
     /// button and menu equivalents). The JS reveals the column itself.
     case addCommentFromSelection
+    /// Select the block under the pointer unless the reader has a selection,
+    /// and report whether there is something to comment on (the C key).
+    case selectCommentTarget((Bool) -> Void)
     /// Answer the comment submission the page has in flight. For an add /
     /// reply / edit that closes the compose box on success, or re-enables it
     /// (text intact) and marks it failed on failure. A delete has no box: the
@@ -48,6 +51,11 @@ enum WebCommand {
     /// which is exactly where `mud-narrow.css` reveals that section in the
     /// column's place.
     case scrollToComments(label: String?)
+    /// Report how far down the page is scrolled (0–1), so the source editor
+    /// can open at the same place.
+    case readScrollFraction((Double) -> Void)
+    /// Scroll to a fraction of the page: the way back from the editor.
+    case setScrollFraction(Double)
 }
 
 /// A DOM-derived anchor for placing a comment's `💬` marker live, without a
@@ -64,6 +72,13 @@ struct CommentLocator: Equatable {
 
 class DocumentState: ObservableObject {
     @Published var mode: Mode = .up
+    /// Whether Down mode is showing the source editor rather than the
+    /// read-only source page. Set by `toggleMode`; stays false for a document
+    /// that can't be written (a bundled guide, a folder index, a locked file).
+    @Published private(set) var isEditing = false
+    /// The mode the web page renders in. Under the editor it stays on Up, so
+    /// going back doesn't have to load a page.
+    var pageMode: Mode { isEditing ? .up : mode }
     /// Per-window CSS zoom for Mark Up mode, seeded from the persisted value
     /// when the window is created; each change re-persists it, so the next
     /// new window opens at the most-recently-used zoom. From here on it's
@@ -138,7 +153,8 @@ class DocumentState: ObservableObject {
         // new mode before SwiftUI's deferred re-render reads it.
         $mode
             .sink { [weak self] newMode in
-                self?.changeTracker.setMode(newMode)
+                guard let self else { return }
+                self.changeTracker.setMode(self.isEditing ? .up : newMode)
             }
             .store(in: &cancellables)
     }
@@ -167,7 +183,17 @@ class DocumentState: ObservableObject {
         notice = nil
     }
 
+    /// Flips between Mark Up and Mark Down. Down is the source editor when the
+    /// document can be edited. Leaving the editor saves first, and doesn't
+    /// happen if the save didn't.
     func toggleMode() {
-        mode = mode.toggled()
+        if isEditing {
+            guard windowController?.endEditing() ?? true else { return }
+            mode = .up
+            isEditing = false
+        } else {
+            if mode == .up { isEditing = windowController?.beginEditing() ?? false }
+            mode = mode.toggled()
+        }
     }
 }

@@ -7,7 +7,7 @@ class DocumentController: NSDocumentController {
     private var windowControllers: [DocumentWindowController] = []
 
     /// True once any document window has been shown. Every open route — the
-    /// launch panel, Open Recent, Finder, in-page links — funnels through
+    /// start window, Open Recent, Finder, in-page links — funnels through
     /// `openDocument`, so this is the one place that learns a document is up.
     /// `applicationShouldTerminateAfterLastWindowClosed` reads it to gate
     /// quit-on-close.
@@ -99,20 +99,71 @@ class DocumentController: NSDocumentController {
         }
         windowControllers.append(windowController)
         windowController.showWindow(nil)
-        if noteRecent {
+        // The test host shares the real app's recent documents.
+        if noteRecent, !isRunningTests {
             noteNewRecentDocumentURL(url)
         }
         didOpenDocument()
         return windowController.window
     }
 
-    /// Records that a document window is up and clears any launch/Cmd+O open
-    /// panel still floating. Called after the window is surfaced, so the panel
-    /// closes with a document already on screen — the launch quit check then
-    /// sees it and keeps the app running.
+    /// Records that a document window is up and clears any Cmd+O open
+    /// panel still floating, and the start window. Called after the window is
+    /// surfaced, so there is never a moment with no window, which would quit.
     private func didOpenDocument() {
         hasOpenedDocument = true
         dismissOpenPanel()
+        startWindow?.close()
+        startWindow = nil
+    }
+
+    // MARK: Start window
+
+    private var startWindow: StartWindowController?
+
+    func showStartWindow() {
+        // Built fresh when it isn't up, so the recent documents are current.
+        if startWindow?.window?.isVisible != true {
+            startWindow = StartWindowController()
+        }
+        startWindow?.showWindow(nil)
+        startWindow?.window?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: New document
+
+    /// Asks where the new document goes, creates it empty, and opens it in the
+    /// source editor. Naming it first is what lets everything after work on a
+    /// real file: Mud's documents are URLs, and the editor saves on its way out.
+    static func createDocument() {
+        guard let controller = NSDocumentController.shared
+                as? DocumentController else { return }
+        let panel = NSSavePanel()
+        panel.title = "New Document"
+        panel.prompt = "Create"
+        panel.nameFieldStringValue = "Untitled.md"
+        panel.allowedContentTypes = [.markdown]
+        panel.allowsOtherFileTypes = true
+        panel.isExtensionHidden = false
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            do {
+                try controller.createDocument(at: url)
+            } catch {
+                NSAlert(error: error).runModal()
+            }
+        }
+    }
+
+    /// Writes an empty file at `url`, replacing any there (the save panel has
+    /// asked), and opens it for editing.
+    func createDocument(at url: URL) throws {
+        // Its old window would hold the replaced text, edits included.
+        if let open = findWindow(for: url) { open.close() }
+        try Data().write(to: url, options: .atomic)
+        presentWindow(for: url, noteRecent: true)
+        (findWindow(for: url)?.windowController as? DocumentWindowController)?
+            .editWhenLoaded()
     }
 
     override var documentClassNames: [String] { [] }
@@ -132,7 +183,7 @@ class DocumentController: NSDocumentController {
         ) { _, _, _ in }
     }
 
-    /// The modeless open panel shown at launch or via Cmd+O, held so a
+    /// The modeless open panel shown via Cmd+O, held so a
     /// document opened another way (e.g. File > Open Recent) can dismiss it.
     private var openPanel: NSOpenPanel?
 
@@ -140,9 +191,8 @@ class DocumentController: NSDocumentController {
     ///
     /// Presented with `begin`, not `runModal`, so it doesn't block the run
     /// loop: the main menu — File > Open Recent included — stays live while the
-    /// panel is up. `onFinish` runs after the panel closes; the launch path
-    /// uses it to quit when the user cancelled without opening anything.
-    func presentOpenPanel(onFinish: (() -> Void)? = nil) {
+    /// panel is up.
+    func presentOpenPanel() {
         if let openPanel {
             openPanel.makeKeyAndOrderFront(nil)
             return
@@ -166,7 +216,6 @@ class DocumentController: NSDocumentController {
                     self?.openDocument(withContentsOf: url, display: true) { _, _, _ in }
                 }
             }
-            onFinish?()
         }
     }
 
@@ -214,8 +263,6 @@ class DocumentController: NSDocumentController {
     }
 
     /// Closes the open panel because a document is being surfaced.
-    /// `openDocument` calls this after the new window is up, so the panel's
-    /// completion (the launch quit check) sees the document and keeps running.
     private func dismissOpenPanel() {
         guard let panel = openPanel else { return }
         openPanel = nil

@@ -16,7 +16,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "7CC975202F3401F4001C3BB7"
-               BuildableName = "Mud.app"
+               BuildableName = "MudEdit.app"
                BlueprintName = "Mud"
                ReferencedContainer = "container:Mud.xcodeproj">
             </BuildableReference>
@@ -57,7 +57,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "7CC975202F3401F4001C3BB7"
-            BuildableName = "Mud.app"
+            BuildableName = "MudEdit.app"
             BlueprintName = "Mud"
             ReferencedContainer = "container:Mud.xcodeproj">
          </BuildableReference>
@@ -74,7 +74,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "7CC975202F3401F4001C3BB7"
-            BuildableName = "Mud.app"
+            BuildableName = "MudEdit.app"
             BlueprintName = "Mud"
             ReferencedContainer = "container:Mud.xcodeproj">
          </BuildableReference>

@@ -35,6 +35,11 @@ struct MudApp: App {
             }
 
             CommandGroup(replacing: .newItem) {
+                Button("New...") {
+                    DocumentController.createDocument()
+                }
+                .keyboardShortcut("n", modifiers: .command)
+
                 Button("Open...") {
                     DocumentController.showOpenPanel()
                 }
@@ -104,12 +109,20 @@ struct MudApp: App {
                 .keyboardShortcut("r", modifiers: .command)
 
                 Button("Close") {
-                    NSApp.keyWindow?.close()
+                    // Not `close()`, which skips `windowShouldClose` and with it
+                    // the save of unsaved edits.
+                    NSApp.keyWindow?.performClose(nil)
                 }
                 .keyboardShortcut("w", modifiers: .command)
             }
 
-            CommandGroup(replacing: .saveItem) { }
+            CommandGroup(replacing: .saveItem) {
+                Button("Save") {
+                    NSApp.sendAction(#selector(DocumentWindowController.saveDocument(_:)), to: nil, from: nil)
+                }
+                .keyboardShortcut("s", modifiers: .command)
+                .disabled(activeDocument.snapshot?.isEditing != true)
+            }
 
             CommandGroup(before: .toolbar) {
                 Button(appState.sidebarEnabled ? "Hide Sidebar" : "Show Sidebar") {

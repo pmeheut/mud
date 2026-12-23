@@ -422,6 +422,21 @@ struct WebView: NSViewRepresentable {
                 // The JS reveals the column itself (native has persisted the
                 // toggle), so this works even when the column was hidden.
                 bridge.call("comments.addFromSelection")
+            case .selectCommentTarget(let report):
+                var point: [String: Double]?
+                if let window = webView.window {
+                    let p = webView.convert(
+                        window.mouseLocationOutsideOfEventStream, from: nil)
+                    if webView.bounds.contains(p) {
+                        point = [
+                            "x": p.x,
+                            "y": webView.isFlipped ? p.y : webView.bounds.height - p.y,
+                        ]
+                    }
+                }
+                bridge.call("comments.selectTarget", point, completion: { result in
+                    report((result as? Bool) ?? false)
+                })
             case .resolveSubmission(let success):
                 bridge.call("comments.resolveSubmission", success)
             case .scrollToHeading(let heading):
@@ -442,6 +457,12 @@ struct WebView: NSViewRepresentable {
                 bridge.call("comments.openToComment", label)
             case .scrollToComments(let label):
                 bridge.call("comments.scrollToSection", label)
+            case .readScrollFraction(let report):
+                bridge.call("getScrollFraction", completion: { result in
+                    report((result as? Double) ?? 0)
+                })
+            case .setScrollFraction(let fraction):
+                bridge.call("setScrollFraction", fraction)
             }
         }
 

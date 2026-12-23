@@ -25,7 +25,10 @@ MVP plan.
   Settings → Up Mode. A block that won't parse keeps its source and takes an
   INVALID badge opening the parser's message
 - Two modes: Mark Up (rendered) and Mark Down (raw, syntax-highlighted)
-- Space bar toggles modes; scroll position preserved
+- Space bar toggles modes; scroll position preserved. Mark Down is a source
+  editor when the file can be written; Escape saves and goes back
+- Start window with the recent documents; New (Cmd+N) names a file, then edits
+  it
 - Auto-reload on file change (DispatchSource); manual reload (Cmd+R)
 - Four themes: Austere, Blues, Earthy (default), Riot
 - Lighting: Auto/Bright/Dark cycle
@@ -131,6 +134,15 @@ MVP plan.
   `<base href>` names it as a folder
 - `DocumentContentView.swift` — Main SwiftUI view for a document: layout, key
   handling, and the plumbing between the model/state objects and `WebView`
+- `SourceEditor.swift` — The Down-mode source editor for a document that can be
+  written: the buffer, saving (on Cmd+S and on every way out), the choice when
+  the file changed on disk meanwhile, highlighting, and scroll sync with the
+  page, which stays loaded underneath. A bundled guide, a folder index, or a
+  read-only file keeps the read-only Down page
+- `EditorTextView.swift` — The editor's `NSTextView`: Escape, and the Emacs
+  keys macOS doesn't provide itself
+- `StartWindow.swift` — The window shown with no document open: recent
+  documents, New, and Open
 - `DocumentExporter.swift` — Writes `MudCore.exportDocument` output to a temp
   file and hands it to a browser or editor via `NSWorkspace`
 - `WebView.swift` — WKWebView wrapper: declarative state diffing, the
@@ -468,6 +480,10 @@ MVP plan.
 - `AvatarChoicesTests.swift` — Every curated avatar passes
   `CommentAvatar.isValid`, the entries are distinct, and they fill whole rows
 - `CommentColumnFitTests.swift` — `CommentColumnFit.remedy` truth table
+- `SourceEditorTests.swift` — Saving, conflicts, undo, and the editor's keys
+- `QuickCommentTests.swift` — What the C key picks to comment on, in a real page
+- `NewDocumentTests.swift` — New opens in the editor; a document replaces the
+  start window
 - `AddCommentRuleTests.swift` — `ActiveDocumentSnapshot.canAddComment` truth
   table: the one rule every Add Comment affordance applies
 - `WebViewParsingTests.swift` — `parseMatchInfo` and `commentSignature`
@@ -902,8 +918,8 @@ features — no build-time flags, one binary for both channels:
 - **Open In Browser** — hidden entirely (sandboxed temp files aren't readable
   by other apps).
 
-Comment authoring is the one **write** path (the app is otherwise read-only)
-and is **not** hidden under sandboxing. The MAS build writes the user-opened
+Comment authoring and the source editor are the two **write** paths. Commenting
+is **not** hidden under sandboxing. The MAS build writes the user-opened
 `.md` file via the read-write file entitlement (`App/Mud.entitlements`) plus
 security-scoped access (start/stop around an atomic write); the direct build is
 unsandboxed and writes freely (`CommentController`).

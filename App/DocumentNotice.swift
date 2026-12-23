@@ -82,6 +82,9 @@ struct DocumentNotice: Equatable {
         /// `reloadFailed`: the reader may be looking at a window nothing else
         /// will take the message off.
         case commentWriteFailed
+        /// The file changed on disk while the source editor held unsaved
+        /// edits. Cleared once a save settles which version stays.
+        case editConflict
         /// Local images this document references are in a folder Mud isn't
         /// allowed to read. Raised only in the sandboxed build, where a file
         /// the reader hasn't handed Mud is off limits and granting the folder
@@ -159,6 +162,14 @@ extension DocumentNotice {
         level: .info,
         message: "The file has changed. "
             + "Your view refreshes when you finish this comment."
+    )
+
+    /// Raised and cleared by `SourceEditor.onConflictChange`.
+    static let editConflict = Self(
+        kind: .editConflict,
+        level: .warning,
+        message: "The file has changed on disk. "
+            + "You’ll choose which version to keep when you save."
     )
 
     /// The headline over the `ErrorPage` that took the document's place on a

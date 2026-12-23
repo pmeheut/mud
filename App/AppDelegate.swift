@@ -54,17 +54,28 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         // If no documents were opened, show the bundled HUMANS.md on first
-        // launch, or the file picker on subsequent launches.
+        // launch, or the start window on subsequent launches.
         DispatchQueue.main.async {
             guard !isRunningTests else { return }
             if NSApp.windows.filter({ $0.isVisible }).isEmpty {
                 if Self.isFirstLaunch() {
                     self.openBundledReadme()
                 } else {
-                    self.openOrQuit()
+                    self.showStartWindow()
                 }
             }
         }
+    }
+
+    /// Saves every window's unsaved edits; one that can't be saved, or a
+    /// conflict the user backs out of, stops the quit.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        for window in sender.windows {
+            guard let controller = window.windowController
+                    as? DocumentWindowController else { continue }
+            if !controller.editor.save(reason: .leave) { return .terminateCancel }
+        }
+        return .terminateNow
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -83,7 +94,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag {
-            openOrQuit()
+            showStartWindow()
         }
         return true
     }
@@ -114,20 +125,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         DocumentController.openBundledDocument("HUMANS", subdirectory: "Doc")
     }
 
-    private func openOrQuit() {
-        guard let controller = NSDocumentController.shared as? DocumentController else { return }
-        controller.presentOpenPanel {
-            // The panel is modeless, so this runs after it closes. If no
-            // document window is up, the user cancelled an empty launch — quit,
-            // since there's nothing to show. Opening a document (via the panel
-            // or Open Recent) leaves its window on screen, so we stay.
-            let hasDocumentWindow = NSApp.windows.contains {
-                $0.isVisible && $0.windowController is DocumentWindowController
-            }
-            if !hasDocumentWindow {
-                NSApp.terminate(nil)
-            }
-        }
+    private func showStartWindow() {
+        (NSDocumentController.shared as? DocumentController)?.showStartWindow()
     }
 }
 
@@ -135,7 +134,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
 // The Mud Tests target hosts inside Mud.app (@testable import Mud), so the
 // app's launch path still runs under Cmd+U. Without this guard it would show
-// the open panel modally, blocking the run loop that pump/pumpUntil depend on,
-// and mark UserDefaults.standard.hasLaunched true — the same domain the real
+// the start window, and mark UserDefaults.standard.hasLaunched true — the same domain the real
 // app uses on this machine.
-private let isRunningTests = ProcessInfo.processInfo.environment["XCTestSessionIdentifier"] != nil
+let isRunningTests = ProcessInfo.processInfo.environment["XCTestSessionIdentifier"] != nil

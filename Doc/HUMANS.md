@@ -45,6 +45,14 @@ Mud does just one thing — it marks up Markdown! — and it does it really well
 
 ## Keyboard shortcuts
 
+### Files
+
+| Shortcut | Action                          |
+| -------- | ------------------------------- |
+| ⌘N       | Create a document and edit it   |
+| ⌘O       | Open a document or a folder     |
+
+
 ### Viewing
 
 | Shortcut  | Action                                |
@@ -66,6 +74,7 @@ in Settings > Up Mode, and only in Mark Up mode.
 | Shortcut | Action                             |
 | -------- | ---------------------------------- |
 | ⌘⇧K      | Add a comment on the selected text |
+| C        | Same, or the block being pointed at |
 | ⌃⌘K      | Show / hide the Comments column    |
 
 

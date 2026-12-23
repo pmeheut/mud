@@ -15,6 +15,8 @@ struct ActiveDocumentSnapshot: Equatable {
     /// commentable selection. Matches the toolbar Comment button's condition.
     let canAddComment: Bool
     let commentsColumnVisible: Bool
+    /// Whether the source editor is showing, which is when Save applies.
+    let isEditing: Bool
 
     /// The one rule behind every Add Comment affordance — the Edit menu item
     /// (through this snapshot), the toolbar button, and the WebView context
@@ -82,14 +84,15 @@ final class ActiveDocumentObserver: ObservableObject {
         let editable = controller.fileURL.isEditableDocument
         stateSubscription = state.$mode
             .combineLatest(state.commentableSelection,
-                           state.$commentsColumnVisible)
-            .sink { [weak self] mode, commentable, columnVisible in
+                           state.$commentsColumnVisible, state.$isEditing)
+            .sink { [weak self] mode, commentable, columnVisible, isEditing in
                 let snapshot = ActiveDocumentSnapshot(
                     mode: mode,
                     editable: editable,
                     canAddComment: ActiveDocumentSnapshot.canAddComment(
                         mode: mode, commentable: commentable, editable: editable),
-                    commentsColumnVisible: columnVisible)
+                    commentsColumnVisible: columnVisible,
+                    isEditing: isEditing)
                 // These publishers fire on `willSet`, sometimes mid view
                 // update (the Mark Up/Down menu toggles mutate `mode` from a
                 // Binding setter), so defer the publish like the mirror

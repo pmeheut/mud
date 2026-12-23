@@ -14,6 +14,7 @@ class DocumentWindowController: NSWindowController {
     private let displayName: String
     let state: DocumentState
     let model: DocumentModel
+    let editor: SourceEditor
     var onClose: ((DocumentWindowController) -> Void)?
 
     private var lightingButton: NSButton?
@@ -28,6 +29,7 @@ class DocumentWindowController: NSWindowController {
 
     private var splitVC: NSSplitViewController?
     private var cancellables = Set<AnyCancellable>()
+    private var editsOnLoad = false
 
     init(url: URL) {
         self.fileURL = url
@@ -37,6 +39,7 @@ class DocumentWindowController: NSWindowController {
         self.state = state
         self.model = DocumentModel(
             fileURL: url, state: state, changeTracker: state.changeTracker)
+        self.editor = SourceEditor(fileURL: url)
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 860, height: 740),
@@ -55,6 +58,7 @@ class DocumentWindowController: NSWindowController {
 
         // Apply lighting BEFORE content setup to prevent flash
         applyLighting(AppState.shared.lighting)
+        setupEditor()
         setupContent()
         setupToolbar()
         observeState()
@@ -88,12 +92,90 @@ class DocumentWindowController: NSWindowController {
         "document-window:\(url.path)"
     }
 
+    // MARK: Editing
+
+    private func setupEditor() {
+        editor.onExit = { [weak self] in
+            // Off the key event: leaving takes the text view off screen.
+            deferMutation {
+                guard let self, self.state.isEditing else { return }
+                self.state.toggleMode()
+            }
+        }
+        editor.onSaved = { [weak self] text in self?.model.editorDidSave(text) }
+        editor.onDirtyChange = { [weak self] dirty in
+            self?.window?.isDocumentEdited = dirty
+        }
+        editor.onConflictChange = { [weak self] conflict in
+            if conflict {
+                self?.state.raise(.editConflict)
+            } else {
+                self?.state.clear(.editConflict)
+            }
+        }
+        model.onTextLoaded = { [weak self] text in
+            guard let self else { return }
+            if self.state.isEditing { self.editor.diskTextChanged(text) }
+            if self.editsOnLoad {
+                self.editsOnLoad = false
+                deferMutation { [weak self] in self?.startEditing() }
+            }
+        }
+    }
+
+    /// Opens a new document straight in the editor. The text arrives with the
+    /// view, so this usually has to wait for it.
+    func editWhenLoaded() {
+        if case .parsed = model.content {
+            deferMutation { [weak self] in self?.startEditing() }
+        } else {
+            editsOnLoad = true
+        }
+    }
+
+    private func startEditing() {
+        if state.mode == .up { state.toggleMode() }
+    }
+
+    /// Readies the source editor at the page's scroll position. False when
+    /// this document can't be edited, which leaves Down mode read-only.
+    func beginEditing() -> Bool {
+        guard editor.canEdit, case .parsed(let parsed) = model.content else {
+            return false
+        }
+        editor.begin(with: parsed.markdown)
+        state.webCommands.send(.readScrollFraction { [weak self] fraction in
+            self?.editor.openScrolled(to: fraction)
+        })
+        return true
+    }
+
+    /// Saves and hands the scroll position back to the page. False when the
+    /// edits couldn't be saved, or the user chose to stay.
+    func endEditing() -> Bool {
+        let fraction = editor.movedFraction
+        guard editor.save(reason: .leave) else { return false }
+        // Ahead of any reload the save causes: the reload reads the page's
+        // position first and restores it after.
+        if let fraction { state.webCommands.send(.setScrollFraction(fraction)) }
+        return true
+    }
+
+    @objc func saveDocument(_ sender: Any?) {
+        editor.save(reason: .save)
+    }
+
     private func setupContent() {
         let sidebarView = SidebarView(
             state: state,
             changeTracker: state.changeTracker,
             onSelectHeading: { [weak self] heading in
-                self?.state.webCommands.send(.scrollToHeading(heading))
+                guard let self else { return }
+                if self.state.isEditing {
+                    self.editor.goToLine(heading.sourceLine)
+                } else {
+                    self.state.webCommands.send(.scrollToHeading(heading))
+                }
             },
             onSelectChange: { [weak self] changeIDs in
                 self?.state.webCommands.send(.scrollToChanges(changeIDs))
@@ -101,7 +183,7 @@ class DocumentWindowController: NSWindowController {
         )
         let sidebarHost = NSHostingController(rootView: sidebarView)
 
-        let contentView = DocumentContentView(model: model, state: state, findState: state.find, changeTracker: state.changeTracker)
+        let contentView = DocumentContentView(model: model, state: state, findState: state.find, changeTracker: state.changeTracker, editor: editor)
         let contentHost = NSHostingController(rootView: contentView)
 
         let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebarHost)
@@ -387,6 +469,18 @@ class DocumentWindowController: NSWindowController {
         withRoomForComments { [weak self] in self?.beginComment() }
     }
 
+    /// The C key: comments on the selection, or with none on the block under
+    /// the pointer. Beeps where there is nothing to comment on.
+    func quickComment() {
+        guard state.mode == .up, fileURL.isEditableDocument else {
+            NSSound.beep()
+            return
+        }
+        state.webCommands.send(.selectCommentTarget { [weak self] found in
+            if found { self?.addComment(nil) } else { NSSound.beep() }
+        })
+    }
+
     private func beginComment() {
         state.commentsColumnVisible = true
         state.webCommands.send(.addCommentFromSelection)
@@ -568,6 +662,7 @@ class DocumentWindowController: NSWindowController {
     }
 
     @objc func performFindAction(_ sender: Any?) {
+        if state.isEditing { return editor.performFind(.showFindInterface) }
         if state.find.isVisible {
             state.find.close()
         } else {
@@ -580,10 +675,12 @@ class DocumentWindowController: NSWindowController {
     }
 
     @objc func findNext(_ sender: Any?) {
+        if state.isEditing { return editor.performFind(.nextMatch) }
         state.find.findNext()
     }
 
     @objc func findPrevious(_ sender: Any?) {
+        if state.isEditing { return editor.performFind(.previousMatch) }
         state.find.findPrevious()
     }
 
@@ -607,6 +704,10 @@ extension DocumentWindowController: NSWindowDelegate {
         // Menu state follows automatically: `ActiveDocumentObserver` watches
         // the same notification and re-attaches to this window's state.
         model.hasBackgroundReload = false
+    }
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        editor.save(reason: .leave)
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -697,7 +798,7 @@ extension DocumentWindowController: NSToolbarDelegate {
 
         case .addComment:
             let button = makeToolbarButton(symbolName: "plus.message", action: #selector(addComment(_:)))
-            button.toolTip = "Add Comment…"
+            button.toolTip = "Add Comment… (C)"
             if flag { commentButton = button }
             updateCommentButton()
             item.view = button

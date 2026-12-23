@@ -29,7 +29,7 @@ public struct MudPreferences: @unchecked Sendable {
             let groups = value as? [String],
             let first = groups.first
         else {
-            return "XVL2AFNXH5.org.josephpearson.Mud"
+            return "KH5YHE4336.local.pascal.MudEdit"
         }
         return first
     }()

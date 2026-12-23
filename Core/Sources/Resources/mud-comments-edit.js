@@ -170,6 +170,9 @@
   }
 
   document.addEventListener("selectionchange", onSelectionChange);
+  // A right-click selects the word under it, and `selectionchange` only fires
+  // once the menu has been built, too late to enable its Add Comment item.
+  document.addEventListener("contextmenu", onSelectionChange);
   reportSelection(false); // sync initial state (a fresh page has no selection)
 
   // -- Compose (shared builder) ---------------------------------------------
@@ -319,6 +322,64 @@
     draft.position = range ? rangePosition(range) : 0;
     col.showSelectionDraft(range);
     openNewCompose();
+  }
+
+  // -- Quick comment (the C key) --------------------------------------------
+
+  var pointer = null;    // the last mouse position over the page, client coords
+  var targeted = null;   // the block range the last quick comment selected
+  var POINTER_REACH = 24; // how far from a block's text still means that block
+
+  document.addEventListener("mousemove", function (e) {
+    pointer = { x: e.clientX, y: e.clientY };
+  });
+  document.documentElement.addEventListener("mouseleave", function () {
+    pointer = null;
+  });
+
+  function isTargeted(range) {
+    return !!targeted &&
+      range.compareBoundaryPoints(Range.START_TO_START, targeted) === 0 &&
+      range.compareBoundaryPoints(Range.END_TO_END, targeted) === 0;
+  }
+
+  // The logical block at a point, as a range: the paragraph, heading, list item
+  // or table cell the pointer is on, or beside.
+  function blockRangeAt(point) {
+    var caret = document.caretRangeFromPoint(point.x, point.y);
+    if (!caret || !container.contains(caret.startContainer)) return null;
+    if (anchor.inSkippedSubtree(caret.startContainer, container)) return null;
+    var seg = anchor.segmentAt(caret.startContainer, container);
+    if (!seg) return null;
+    var range = document.createRange();
+    range.setStart(seg.element, seg.childStart);
+    range.setEnd(seg.element, seg.childEnd);
+    // The caret snaps to the nearest text however far off it is.
+    var box = range.getBoundingClientRect();
+    if (point.y < box.top - POINTER_REACH ||
+        point.y > box.bottom + POINTER_REACH) return null;
+    return range;
+  }
+
+  // Makes sure there is a selection to comment on: the reader's own if there is
+  // one, else the block under the pointer. `fallback` is where the app sees the
+  // pointer, for a page the mouse hasn't moved over since it loaded. Returns
+  // whether there is something to comment on.
+  function selectTarget(fallback) {
+    if (composeNew) return false;
+    var sel = window.getSelection();
+    var own = sel.rangeCount && !sel.isCollapsed &&
+      !isTargeted(sel.getRangeAt(0));
+    if (own) return !!commentableDraft();
+    var point = pointer || fallback;
+    var range = point ? blockRangeAt(point) : null;
+    if (!range) return false;
+    sel.removeAllRanges();
+    sel.addRange(range);
+    targeted = sel.getRangeAt(0).cloneRange();
+    if (commentableDraft()) return true;
+    sel.removeAllRanges();
+    return false;
   }
 
   // -- Active capsule: reply / edit / delete --------------------------------
@@ -495,6 +556,7 @@
   // -- Wire the read-side seams --------------------------------------------
 
   col.addFromSelection = addFromSelection;
+  col.selectTarget = selectTarget;
   col.hooks.decorateActive = decorateActive;
   col.hooks.undecorateActive = undecorateActive;
   col.hooks.extraItems = function () {

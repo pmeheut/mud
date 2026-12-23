@@ -36,6 +36,9 @@ final class DocumentModel: ObservableObject {
     }
 
     let fileURL: URL
+    /// Called with the document's text after every good read, so the source
+    /// editor can follow the file.
+    var onTextLoaded: ((String) -> Void)?
     private let state: DocumentState
     private let changeTracker: ChangeTracker
     private let waypointProvider: any WaypointProvider
@@ -189,7 +192,7 @@ final class DocumentModel: ObservableObject {
         if appState.commentReturnSaves { opts.htmlClasses.insert("comment-return-saves") }
         // Shows the inline `💬` markers on screen; read by mud-comments.css/js.
         if appState.commentsShowMarkers { opts.htmlClasses.insert("show-comment-markers") }
-        opts.zoomLevel = state.mode == .down
+        opts.zoomLevel = state.pageMode == .down
             ? state.downModeZoomLevel
             : state.upModeZoomLevel
         opts.showInlineDeletions = appState.changesShowInlineDeletions
@@ -205,7 +208,7 @@ final class DocumentModel: ObservableObject {
     /// the popover bodies, and the comment model.
     private var displayOptions: RenderOptions {
         var opts = renderOptions
-        guard state.mode == .up else { return opts }
+        guard state.pageMode == .up else { return opts }
         opts.footnoteMode = .popover
         opts.commentMode = .interactive
         // The live view is editable, so embed the write-side comment styles.
@@ -218,7 +221,7 @@ final class DocumentModel: ObservableObject {
     /// The rendered document for the window's current mode and display
     /// options, from the cache below.
     func display() -> RenderedDisplay {
-        display(mode: state.mode, options: displayOptions)
+        display(mode: state.pageMode, options: displayOptions)
     }
 
     /// The rendered document for `mode` under `options`, cached until the
@@ -448,6 +451,13 @@ final class DocumentModel: ObservableObject {
         if pendingSelfWrites.count > 8 { pendingSelfWrites.removeFirst() }
     }
 
+    /// Shows text the source editor has just written, without waiting for the
+    /// file watcher to report it.
+    func editorDidSave(_ text: String) {
+        registerSelfWrite(text)
+        applyLoaded(text)
+    }
+
     /// Consume a pending self-write matching `content`. Returns true when
     /// this load is the echo of a write Mud made (the caller then skips the
     /// external-change badge); false for a genuine external edit, which also
@@ -670,6 +680,7 @@ final class DocumentModel: ObservableObject {
         state.contentTitle = parsed.title
         changeTracker.update(parsed)
         refreshExternalWaypoints(for: text)
+        onTextLoaded?(text)
     }
 
     private func setContent(_ newContent: Content) {
