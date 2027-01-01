@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import WebKit
 @testable import Mud
 
 /// Runs the scripts on this machine, standing in for the other one.
@@ -268,6 +269,53 @@ private final class LocalShell: RemoteShell, @unchecked Sendable {
         #expect(RemoteMirror.address(for: folder.appendingPathComponent("a.md")) == nil)
     }
 
+    @Test func aPageLeadsToNoOtherMachine() async throws {
+        try put("one", "a.md")
+        let page = try await documents.fetch(address("a.md"))
+        let beside = page.deletingLastPathComponent().appendingPathComponent("i.png")
+        let other = RemoteMirror.url(
+            for: try #require(RemoteAddress(host: "other", path: "/i.png")))
+        let here = folder.appendingPathComponent("a.md")
+        #expect(RemoteMirror.allows(beside, from: page))
+        #expect(!RemoteMirror.allows(other, from: page))
+        #expect(!RemoteMirror.allows(other, from: here))
+        #expect(!RemoteMirror.allows(other, from: nil))
+        #expect(RemoteMirror.allows(here, from: page))
+        let up = String(repeating: "../", count: 30) + other.path.dropFirst()
+        #expect(DocumentModel.resolve(
+            source: up, baseURL: page, onDenied: nil) == nil)
+    }
+
+    /// In a real page, since it is WebKit that says which page asks.
+    @Test func anImageIsFetchedOnlyFromThePagesMachine() async throws {
+        try put("one", "a.md")
+        try put("image", "i.png")
+        let page = try await documents.fetch(address("a.md"))
+        let beside = page.deletingLastPathComponent().appendingPathComponent("i.png")
+        let other = RemoteMirror.url(
+            for: try #require(RemoteAddress(host: "other", path: beside.path)))
+        try RemoteMirror.write(Data("old".utf8), to: beside)
+        try RemoteMirror.write(Data("old".utf8), to: other)
+        let shared = RemoteDocuments.shared.files
+        RemoteDocuments.shared.files = documents.files
+        defer { RemoteDocuments.shared.files = shared }
+        let webView = WKWebView(
+            frame: .zero, configuration: MudJSBridge.makeConfiguration(scripts: []))
+        for (image, status) in [(beside, 200), (other, 403)] {
+            let handler = LocalFileSchemeHandler()
+            let asset = try #require(URL(string: "mud-asset://"
+                + (image.path.addingPercentEncoding(
+                    withAllowedCharacters: .urlPathAllowed) ?? "")))
+            webView.loadHTMLString("<p>page</p>", baseURL: page)
+            #expect(await pumpUntil(timeout: 5) { !webView.isLoading })
+            let task = SchemeTask(asset)
+            handler.webView(webView, start: task)
+            #expect(await pumpUntil(timeout: 5) { task.isFinished })
+            #expect(task.status == status)
+            if status == 200 { #expect(task.body == Data("image".utf8)) }
+        }
+    }
+
     // MARK: Browser
 
     @Test func completesLikeEmacs() async throws {
@@ -345,4 +393,20 @@ private final class LocalShell: RemoteShell, @unchecked Sendable {
         })
         #expect(shared.readyToQuit())
     }
+}
+
+private final class SchemeTask: NSObject, WKURLSchemeTask {
+    let request: URLRequest
+    var status = 0
+    var body = Data()
+    var isFinished = false
+
+    init(_ url: URL) { request = URLRequest(url: url) }
+
+    func didReceive(_ response: URLResponse) {
+        status = (response as? HTTPURLResponse)?.statusCode ?? 0
+    }
+    func didReceive(_ data: Data) { body += data }
+    func didFinish() { isFinished = true }
+    func didFailWithError(_ error: any Error) { isFinished = true }
 }

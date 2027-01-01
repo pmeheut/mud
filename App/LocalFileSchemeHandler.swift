@@ -28,6 +28,11 @@ final class LocalFileSchemeHandler: NSObject, WKURLSchemeHandler {
             return
         }
 
+        guard RemoteMirror.allows(fileURL, from: webView.url) else {
+            fail(urlSchemeTask, code: 403, message: "Forbidden")
+            return
+        }
+
         guard let address = RemoteMirror.address(for: fileURL) else {
             respond(to: urlSchemeTask, url: url, fileURL: fileURL, mime: mime)
             return

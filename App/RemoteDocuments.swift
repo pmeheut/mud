@@ -46,6 +46,20 @@ enum RemoteMirror {
             path: String(relative[slash...]))
     }
 
+    /// Whether a page may lead to a file: to a copy, only from a document on the
+    /// same machine. What a document says must not make Mud call another one.
+    nonisolated static func allows(_ url: URL, from page: URL?) -> Bool {
+        guard let machine = folder(of: url) else { return true }
+        return machine == page.flatMap(folder(of:))
+    }
+
+    private nonisolated static func folder(of url: URL) -> Substring? {
+        guard contains(url) else { return nil }
+        return url.standardized.path
+            .dropFirst(root.standardized.path.count + 1)
+            .prefix { $0 != "/" }
+    }
+
     private nonisolated static func recordURL(for url: URL) -> URL {
         let relative = url.standardized.path
             .dropFirst(root.standardized.path.count + 1)
@@ -215,7 +229,12 @@ enum RemoteMirror {
     /// Sends the version here over whatever is there.
     func keepMine() async throws {
         let mine = try Data(contentsOf: localURL)
-        try await files.write(mine, to: address, expecting: nil, interactive: true)
+        var theirs: String?
+        do {
+            theirs = try await files.checksum(address, interactive: true)
+        } catch RemoteError.notFound {}
+        try await files.write(
+            mine, to: address, expecting: theirs, interactive: true)
         try setBase(Checksum.of(mine))
         set(.synced)
         await sync()

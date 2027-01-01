@@ -19,6 +19,7 @@ type agent struct {
 	config config
 	keys   *keys
 	client *http.Client
+	start  time.Time
 
 	mu   sync.Mutex
 	seen map[string]time.Time
@@ -28,6 +29,7 @@ func newAgent(c config, k *keys) *agent {
 	return &agent{
 		config: c, keys: k,
 		client: &http.Client{Timeout: 90 * time.Second},
+		start:  time.Now(),
 		seen:   map[string]time.Time{},
 	}
 }
@@ -104,11 +106,13 @@ func (a *agent) once(ctx context.Context) error {
 	return nil
 }
 
-// fresh refuses a message the server, or anyone, plays a second time.
+// fresh refuses a message the server, or anyone, plays a second time. One from
+// before the agent started may have been answered by the last one, whose list
+// is gone.
 func (a *agent) fresh(h header) bool {
 	const window = 10 * time.Minute
 	age := time.Since(time.Unix(h.Time, 0))
-	if h.ID == "" || age > window || age < -window {
+	if h.ID == "" || age > window || age < -window || h.Time < a.start.Unix() {
 		return false
 	}
 	a.mu.Lock()
@@ -135,7 +139,7 @@ func (a *agent) answer(ctx context.Context, message []byte) ([]byte, error) {
 	if a.fresh(h) {
 		reply, content, err = perform(ctx, h, data)
 	} else {
-		err = errors.New("The clocks of the two machines are too far apart.")
+		err = errors.New("The request came too late. If this goes on, check the clocks of the two machines.")
 	}
 	if err != nil {
 		content = nil

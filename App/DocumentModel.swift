@@ -308,7 +308,8 @@ final class DocumentModel: ObservableObject {
             .appendingPathComponent(source)
             .standardized
         let ext = resolved.pathExtension.lowercased()
-        guard ImageDataURI.mimeTypes[ext] != nil else { return nil }
+        guard ImageDataURI.mimeTypes[ext] != nil,
+              RemoteMirror.allows(resolved, from: baseURL) else { return nil }
         switch LocalAssetProbe.probe(resolved) {
         case .readable:
             break

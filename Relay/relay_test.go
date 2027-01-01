@@ -198,6 +198,15 @@ func TestRefusals(t *testing.T) {
 	if reply, _, err := unseal(r.keys.reply, out, "old"); err != nil || reply.Error != "failed" {
 		t.Error("an old message was accepted")
 	}
+	// Nor may one be played again to an agent that has just restarted.
+	h.ID, h.Time = "before", time.Now().Add(-5*time.Second).Unix()
+	out, err = newAgent(r.agent.config, r.keys).answer(t.Context(), seal(r.keys.request, h, nil, "studio"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reply, _, err := unseal(r.keys.reply, out, "before"); err != nil || reply.Error != "failed" {
+		t.Error("a message from before the start was accepted")
+	}
 	if _, _, err := unseal(r.keys.reply, out, "another"); err == nil {
 		t.Error("an answer passed for another request's")
 	}

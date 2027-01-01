@@ -633,6 +633,10 @@ struct WebView: NSViewRepresentable {
         /// Routes a link: local `.md`/`.markdown` open a new Mud document;
         /// everything else goes to the system handler (browser, etc.).
         func openURL(_ url: URL) {
+            guard RemoteMirror.allows(url, from: baseURL) else {
+                NSSound.beep()
+                return
+            }
             let mdExtensions = ["md", "markdown"]
             if url.isFileURL, mdExtensions.contains(url.pathExtension.lowercased()) {
                 NSDocumentController.shared.openDocument(
