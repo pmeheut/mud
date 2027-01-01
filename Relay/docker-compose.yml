@@ -1,0 +1,27 @@
+# Behind an HTTPS proxy on the same Docker network, which needs only
+#   relay.example.com { reverse_proxy mudedit_relay:8787 }
+name: mudedit-relay
+services:
+  relay:
+    build: .
+    container_name: mudedit_relay
+    environment:
+      # Printed by "mudedit-relay setup". Not a secret: it only checks one.
+      MUDEDIT_RELAY_TOKEN_HASH: ${MUDEDIT_RELAY_TOKEN_HASH:?set it in .env}
+      # Optional, for an app signed for this domain: TEAMID.bundle.id
+      MUDEDIT_RELAY_APP_ID: ${MUDEDIT_RELAY_APP_ID:-}
+      GOMEMLIMIT: 400MiB
+    networks: [proxy]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    cpus: 0.5
+    pids_limit: 100
+    restart: unless-stopped
+    logging:
+      options: { max-size: 1m, max-file: "2" }
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-webproxy}

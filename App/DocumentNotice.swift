@@ -26,6 +26,10 @@ struct DocumentNotice: Equatable {
             /// opening the panel at `startingAt`. Carried out by
             /// `AssetAccessStore.requestAccess`.
             case grantFolderAccess(startingAt: URL)
+            /// Try again to reach the machine this document is on.
+            case syncRemote
+            /// Ask which version of a remote document stays.
+            case chooseRemoteVersion
         }
     }
 
@@ -92,6 +96,9 @@ struct DocumentNotice: Equatable {
         /// it, and "grant a folder" would answer nothing. Cleared by a render
         /// that reads every image.
         case localAssetsBlocked
+        /// A remote document and its working copy here aren't in step.
+        /// Cleared once they are.
+        case remote
         #if DEBUG
         /// Raised only from the Debugging settings pane, to see the bar at
         /// each level in a real window. Not in a release build.

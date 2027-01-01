@@ -94,6 +94,13 @@ struct DocumentNoticeBar: View {
         case .grantFolderAccess(let folder):
             AssetAccessStore.shared.requestAccess(
                 startingAt: folder, in: NSApp.keyWindow)
+        case .syncRemote:
+            NSApp.sendAction(
+                #selector(DocumentWindowController.syncRemote(_:)), to: nil, from: nil)
+        case .chooseRemoteVersion:
+            NSApp.sendAction(
+                #selector(DocumentWindowController.chooseRemoteVersion(_:)),
+                to: nil, from: nil)
         }
     }
 }

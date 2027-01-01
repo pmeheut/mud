@@ -75,21 +75,43 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     as? DocumentWindowController else { continue }
             if !controller.editor.save(reason: .leave) { return .terminateCancel }
         }
-        return .terminateNow
+        return RemoteDocuments.shared.readyToQuit() ? .terminateNow : .terminateCancel
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        (NSDocumentController.shared as? DocumentController)?.hasOpenedDocument == true
+        // A test closing its window would end the run for the others.
+        !isRunningTests
+            && (NSDocumentController.shared as? DocumentController)?.hasOpenedDocument == true
             && AppState.shared.quitOnClose
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
+            if url.scheme == "mudedit" {
+                if let link = RelayLink(url.absoluteString) {
+                    (NSDocumentController.shared as? DocumentController)?
+                        .openLink(link)
+                }
+                continue
+            }
             NSDocumentController.shared.openDocument(
                 withContentsOf: url,
                 display: true
             ) { _, _, _ in }
         }
+    }
+
+    /// The web address of a link, which macOS gives straight to the app when it
+    /// is signed for that server's domain.
+    func application(
+        _ application: NSApplication, continue userActivity: NSUserActivity,
+        restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void
+    ) -> Bool {
+        guard userActivity.activityType == NSUserActivityTypeBrowsingWeb,
+              let url = userActivity.webpageURL,
+              let link = RelayLink(url.absoluteString) else { return false }
+        (NSDocumentController.shared as? DocumentController)?.openLink(link)
+        return true
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

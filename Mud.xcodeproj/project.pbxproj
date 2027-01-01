@@ -49,6 +49,10 @@
 		7CED17112FF0000100ED1700 /* EditorTextView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CED17012FF0000100ED1700 /* EditorTextView.swift */; };
 		7CED17102FF0000100ED1700 /* SourceEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CED17002FF0000100ED1700 /* SourceEditor.swift */; };
 		7CED17122FF0000100ED1799 /* StartWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CED17022FF0000100ED1799 /* StartWindow.swift */; };
+		36ADBE551CA809D6DA59888F /* RemoteDocuments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 479C403966ADD9A0BAFD7469 /* RemoteDocuments.swift */; };
+		A7C41E5D90B2F36814DE7A01 /* Relay.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C41E5D90B2F36814DE7A02 /* Relay.swift */; };
+		F2818C81AA72DDB19398B5A1 /* RemoteFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BA71D584CB411AA3F73E6C8 /* RemoteFile.swift */; };
+		D7168F122E512BB5FDF19209 /* RemoteOpenWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 280A706E45BC0146D91780D6 /* RemoteOpenWindow.swift */; };
 		7C7A73222F67057900A4A7FB /* ChangesSidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C7A73202F67057900A4A7FB /* ChangesSidebarView.swift */; };
 		7C7A73232F67057900A4A7FB /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C7A73212F67057900A4A7FB /* SidebarView.swift */; };
 		7C8D10302F34CF0400F359C8 /* FindFeature.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C8D102F2F34CF0400F359C8 /* FindFeature.swift */; };
@@ -197,6 +201,10 @@
 		7CED17012FF0000100ED1700 /* EditorTextView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorTextView.swift; sourceTree = "<group>"; };
 		7CED17002FF0000100ED1700 /* SourceEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceEditor.swift; sourceTree = "<group>"; };
 		7CED17022FF0000100ED1799 /* StartWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StartWindow.swift; sourceTree = "<group>"; };
+		479C403966ADD9A0BAFD7469 /* RemoteDocuments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteDocuments.swift; sourceTree = "<group>"; };
+		A7C41E5D90B2F36814DE7A02 /* Relay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Relay.swift; sourceTree = "<group>"; };
+		2BA71D584CB411AA3F73E6C8 /* RemoteFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteFile.swift; sourceTree = "<group>"; };
+		280A706E45BC0146D91780D6 /* RemoteOpenWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteOpenWindow.swift; sourceTree = "<group>"; };
 		7C7A73202F67057900A4A7FB /* ChangesSidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChangesSidebarView.swift; sourceTree = "<group>"; };
 		7C7A73212F67057900A4A7FB /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
 		7C8D102F2F34CF0400F359C8 /* FindFeature.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FindFeature.swift; sourceTree = "<group>"; };
@@ -427,6 +435,10 @@
 				7CED17012FF0000100ED1700 /* EditorTextView.swift */,
 				7CED17002FF0000100ED1700 /* SourceEditor.swift */,
 				7CED17022FF0000100ED1799 /* StartWindow.swift */,
+				479C403966ADD9A0BAFD7469 /* RemoteDocuments.swift */,
+				A7C41E5D90B2F36814DE7A02 /* Relay.swift */,
+				2BA71D584CB411AA3F73E6C8 /* RemoteFile.swift */,
+				280A706E45BC0146D91780D6 /* RemoteOpenWindow.swift */,
 				7C134FC32F813A020020BF91 /* View+Modify.swift */,
 				7C2665932F3D6216004C8D74 /* DocumentState.swift */,
 				7CDA11002FA30D0100000001 /* DocumentModel.swift */,
@@ -830,6 +842,10 @@
 				7CED17112FF0000100ED1700 /* EditorTextView.swift in Sources */,
 				7CED17102FF0000100ED1700 /* SourceEditor.swift in Sources */,
 				7CED17122FF0000100ED1799 /* StartWindow.swift in Sources */,
+				36ADBE551CA809D6DA59888F /* RemoteDocuments.swift in Sources */,
+				A7C41E5D90B2F36814DE7A01 /* Relay.swift in Sources */,
+				F2818C81AA72DDB19398B5A1 /* RemoteFile.swift in Sources */,
+				D7168F122E512BB5FDF19209 /* RemoteOpenWindow.swift in Sources */,
 				7CAA0000000000000000BADE /* TabReloadBadgeView.swift in Sources */,
 				7CAA0000000000000000C0DE /* DocumentNotice.swift in Sources */,
 				7CAA0000000000000000C1DE /* MarkdownFolder.swift in Sources */,

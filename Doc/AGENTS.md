@@ -141,6 +141,20 @@ MVP plan.
   read-only file keeps the read-only Down page
 - `EditorTextView.swift` — The editor's `NSTextView`: Escape, and the Emacs
   keys macOS doesn't provide itself
+- `RemoteFile.swift` — Files over SSH, through the system's `ssh`: addresses
+  and their spellings, `RemoteShell` (tests run the scripts locally), and
+  `RemoteFiles`, whose operations are POSIX `sh` scripts so nothing needs
+  installing there. A write names the checksum it expects to replace
+- `RemoteDocuments.swift` — `RemoteMirror`, the working copies under
+  Application Support that the rest of the app treats as local files;
+  `RemoteDocument`, which keeps one copy and its remote file in step; and
+  `RemoteDocuments`, the open ones, which hold a quit until changes are sent
+- `Relay.swift` — Files on machines reached through a link: `RelayLink`, and
+  `RelayClient`, which `RemoteFiles` turns to for an address whose host starts
+  with `+`. The other half, the server and the agent, is the Go program in
+  `Relay/`; `RelayTests` pins the format the two share
+- `RemoteOpenWindow.swift` — The Open Remote window: an address field with
+  Emacs-style completion over the remote folder
 - `StartWindow.swift` — The window shown with no document open: recent
   documents, New, and Open
 - `DocumentExporter.swift` — Writes `MudCore.exportDocument` output to a temp
@@ -480,6 +494,10 @@ MVP plan.
 - `AvatarChoicesTests.swift` — Every curated avatar passes
   `CommentAvatar.isValid`, the entries are distinct, and they fill whole rows
 - `CommentColumnFitTests.swift` — `CommentColumnFit.remedy` truth table
+- `RemoteTests.swift` — Remote addresses, the scripts, syncing, conflicts, and
+  a window on a remote file
+- `RelayTests.swift` — Links, the message format against values from `Relay/`,
+  syncing through a stand-in agent, and errors
 - `SourceEditorTests.swift` — Saving, conflicts, undo, and the editor's keys
 - `QuickCommentTests.swift` — What the C key picks to comment on, in a real page
 - `NewDocumentTests.swift` — New opens in the editor; a document replaces the

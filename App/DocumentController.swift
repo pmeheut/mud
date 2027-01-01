@@ -18,6 +18,14 @@ class DocumentController: NSDocumentController {
         display displayDocument: Bool,
         completionHandler: @escaping (NSDocument?, Bool, (any Error)?) -> Void
     ) {
+        // A link from a remote document to a file not fetched yet.
+        if let address = RemoteMirror.address(for: url),
+           RemoteMirror.record(for: url) == nil {
+            openRemote(address)
+            completionHandler(nil, false, nil)
+            return
+        }
+
         // A folder isn't a document, so it takes a route of its own — and
         // which route is the reader's choice. Either it stands for the
         // Markdown files directly inside it, one tab each, or for one window
@@ -128,6 +136,50 @@ class DocumentController: NSDocumentController {
         }
         startWindow?.showWindow(nil)
         startWindow?.window?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Remote document
+
+    private var remoteOpenWindow: RemoteOpenWindowController?
+
+    static func showRemoteOpenWindow() {
+        guard let controller = NSDocumentController.shared
+                as? DocumentController else { return }
+        if controller.remoteOpenWindow?.window?.isVisible != true {
+            controller.remoteOpenWindow = RemoteOpenWindowController()
+        }
+        controller.remoteOpenWindow?.showWindow(nil)
+        controller.remoteOpenWindow?.window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func openRemote(_ address: RemoteAddress) {
+        openRemote("“\(address.hostName):\(address.path)”") {
+            try await RemoteDocuments.shared.fetch(address)
+        }
+    }
+
+    func openLink(_ link: RelayLink) {
+        openRemote("The link to “\(link.machine)”") {
+            try await RemoteDocuments.shared.fetch(link)
+        }
+    }
+
+    private func openRemote(
+        _ name: String, fetch: @escaping () async throws -> URL
+    ) {
+        Task {
+            do {
+                presentWindow(for: try await fetch(), noteRecent: true)
+                // The click was in another app.
+                NSApp.activate(ignoringOtherApps: true)
+            } catch {
+                NSApp.activate(ignoringOtherApps: true)
+                let alert = NSAlert()
+                alert.messageText = "\(name) couldn’t be opened."
+                alert.informativeText = error.localizedDescription
+                alert.runModal()
+            }
+        }
     }
 
     // MARK: New document

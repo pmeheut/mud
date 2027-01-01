@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex"><title>Open in MudEdit</title>
+<style>
+:root { color-scheme: light dark }
+body { font: 16px/1.5 -apple-system, system-ui, sans-serif; max-width: 30em; margin: 20vh auto; padding: 0 1.5em; text-align: center }
+h1 { font-size: 1.5em; overflow-wrap: anywhere }
+#open { display: inline-block; padding: .5em 1.2em; border-radius: 8px; background: #0a64d8; color: #fff; text-decoration: none }
+#open[hidden] { display: none }
+#auto { margin-top: 3em }
+</style>
+<h1 id="name">MudEdit</h1>
+<a id="open" hidden>Open in MudEdit</a>
+<p id="note">This link is incomplete.</p>
+<p id="auto" hidden><label><input type="checkbox" id="close"> Close this tab once MudEdit opens</label><br>
+<small>Let the browser always open these links first: it must not be waiting for your answer.</small></p>
+<script>
+// What names the file is after the "#", which a browser never sends.
+const link = location.hash.slice(1);
+const parts = /^([A-Za-z0-9._-]+)\/([A-Za-z0-9_-]{22})(?:\/([^\/]*))?$/.exec(link);
+if (parts) {
+  let name = "";
+  try { name = decodeURIComponent(parts[3] || "") } catch {}
+  const button = document.getElementById("open");
+  button.href = "mudedit://open/" + link;
+  button.hidden = false;
+  if (name) document.getElementById("name").textContent = document.title = name;
+  document.getElementById("note").textContent = "On " + parts[1];
+  // Kept by the browser. Its question also takes the focus away, and closing
+  // the tab then would take the question with it, so this is the reader's call.
+  const box = document.getElementById("close");
+  document.getElementById("auto").hidden = false;
+  try { box.checked = localStorage.getItem("close") === "1" } catch {}
+  box.onchange = () => {
+    try { localStorage.setItem("close", box.checked ? "1" : "0") } catch {}
+  };
+  const closing = box.checked;
+  addEventListener("blur", () => { if (closing) setTimeout(() => window.close(), 300) });
+  location.href = button.href;
+}
+</script>
+</html>

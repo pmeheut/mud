@@ -45,6 +45,13 @@ struct MudApp: App {
                 }
                 .keyboardShortcut("o", modifiers: .command)
 
+                if !isSandboxed {
+                    Button("Open Remote...") {
+                        DocumentController.showRemoteOpenWindow()
+                    }
+                    .keyboardShortcut("o", modifiers: [.command, .shift])
+                }
+
                 Menu("Open Recent") {
                     RecentDocumentsMenu()
                 }

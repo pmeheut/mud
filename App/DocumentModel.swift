@@ -313,7 +313,8 @@ final class DocumentModel: ObservableObject {
         case .readable:
             break
         case .missing:
-            return nil
+            // An image of a remote document is fetched when the page asks.
+            guard RemoteMirror.contains(resolved) else { return nil }
         case .denied:
             onDenied?(resolved)
             return nil

@@ -51,6 +51,25 @@ Mud does just one thing — it marks up Markdown! — and it does it really well
 | -------- | ------------------------------- |
 | ⌘N       | Create a document and edit it   |
 | ⌘O       | Open a document or a folder     |
+| ⇧⌘O      | Open a document on another machine |
+
+
+### Documents on another machine
+
+**File > Open Remote…** opens a file over SSH and saves it back there. Type
+`host:path` (`mac.local:~/notes.md`), or paste an absolute path to look for it
+on the last host used. Tab completes names, and Return opens. Hosts, keys, and
+settings come from your `~/.ssh` folder; a password is asked for when needed.
+
+Mud edits a copy kept on this Mac. Each save and each comment is sent at once,
+and changes made on the other machine show up within a few seconds. When it
+can't be reached, or when both sides changed, a bar over the document says so
+and nothing is overwritten until you choose. The other machine needs only an
+SSH server: on a Mac, turn on **Remote Login** in System Settings > General >
+Sharing.
+
+A file can also be opened from a link, with neither SSH nor a VPN, through a
+small server of your own. `Relay/README.md` in the source says how to set it up.
 
 
 ### Viewing

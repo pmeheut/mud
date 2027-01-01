@@ -15,6 +15,8 @@ class DocumentWindowController: NSWindowController {
     let state: DocumentState
     let model: DocumentModel
     let editor: SourceEditor
+    /// The link to the other machine when this document is a remote one.
+    private let remote: RemoteDocument?
     var onClose: ((DocumentWindowController) -> Void)?
 
     private var lightingButton: NSButton?
@@ -40,6 +42,7 @@ class DocumentWindowController: NSWindowController {
         self.model = DocumentModel(
             fileURL: url, state: state, changeTracker: state.changeTracker)
         self.editor = SourceEditor(fileURL: url)
+        self.remote = RemoteDocuments.shared.document(for: url)
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 860, height: 740),
@@ -48,7 +51,12 @@ class DocumentWindowController: NSWindowController {
             defer: false
         )
         window.title = name
-        window.representedURL = url
+        if let address = remote?.address {
+            // Not `representedURL`: the working copy's place means nothing.
+            window.subtitle = "\(address.hostName):\(address.folder)"
+        } else {
+            window.representedURL = url
+        }
         window.toolbarStyle = .unified
         window.minSize = NSSize(width: 500, height: 400)
 
@@ -159,6 +167,48 @@ class DocumentWindowController: NSWindowController {
         // position first and restores it after.
         if let fraction { state.webCommands.send(.setScrollFraction(fraction)) }
         return true
+    }
+
+    // MARK: Remote file
+
+    private func showRemoteStatus(_ status: RemoteDocument.Status) {
+        guard let remote else { return }
+        guard let notice = DocumentNotice.remote(status, host: remote.address.hostName)
+        else { return state.clear(.remote) }
+        // It is published again at every check, so it can wait its turn.
+        if state.notice == nil || state.notice?.kind == .remote,
+           state.notice != notice {
+            state.raise(notice)
+        }
+    }
+
+    @objc func syncRemote(_ sender: Any?) {
+        Task { await remote?.sync(interactive: true) }
+    }
+
+    @objc func chooseRemoteVersion(_ sender: Any?) {
+        guard let remote else { return }
+        let alert = NSAlert()
+        alert.messageText =
+            "Which version of “\(remote.address.name)” do you want to keep?"
+        alert.informativeText = "It was changed both here and on "
+            + "\(remote.address.hostName). The other version will be lost."
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Keep My Version")
+        alert.addButton(withTitle: "Use Version on \(remote.address.hostName)")
+        let choice = alert.runModal()
+        guard choice != .alertFirstButtonReturn else { return }
+        Task {
+            do {
+                if choice == .alertSecondButtonReturn {
+                    try await remote.keepMine()
+                } else {
+                    try await remote.useRemote()
+                }
+            } catch {
+                NSAlert(error: error).runModal()
+            }
+        }
     }
 
     @objc func saveDocument(_ sender: Any?) {
@@ -296,6 +346,13 @@ class DocumentWindowController: NSWindowController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.model.reloadForAssetAccessChange() }
             .store(in: &cancellables)
+
+        if let remote {
+            remote.$status
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] in self?.showRemoteStatus($0) }
+                .store(in: &cancellables)
+        }
 
         // Track sidebar collapse state for persistence
         if let sidebarItem = splitVC?.splitViewItems.first {
@@ -634,6 +691,7 @@ class DocumentWindowController: NSWindowController {
 
     @objc func reloadDocument(_ sender: Any?) {
         if reopenFolder() { return }
+        syncRemote(sender)
         model.load(forced: true)
     }
 
@@ -711,6 +769,7 @@ extension DocumentWindowController: NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        if let remote { RemoteDocuments.shared.close(remote) }
         onClose?(self)
     }
 }

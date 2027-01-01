@@ -107,6 +107,13 @@ struct StartView: View {
                     .frame(maxWidth: .infinity)
             }
             .help("⌘O")
+            if !isSandboxed {
+                Button { DocumentController.showRemoteOpenWindow() } label: {
+                    Label("Open Remote…", systemImage: "network")
+                        .frame(maxWidth: .infinity)
+                }
+                .help("⇧⌘O")
+            }
         }
         .controlSize(.large)
         .padding(24)
@@ -135,7 +142,7 @@ struct StartView: View {
                 }
                 .padding(.vertical, 3)
                 .contentShape(Rectangle())
-                .help(url.path)
+                .help(RemoteMirror.address(for: url)?.display ?? url.path)
                 // One click opens: there is nothing else to do with a row.
                 .simultaneousGesture(TapGesture().onEnded { Self.open(url) })
             }
@@ -155,7 +162,10 @@ struct StartView: View {
     }
 
     static func folder(of url: URL) -> String {
-        (url.deletingLastPathComponent().path as NSString)
+        if let address = RemoteMirror.address(for: url) {
+            return "\(address.hostName):\(address.folder)"
+        }
+        return (url.deletingLastPathComponent().path as NSString)
             .abbreviatingWithTildeInPath
     }
 

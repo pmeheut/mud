@@ -4,10 +4,10 @@ Mud: A Perfect Markdown Viewer
 > **This is MudEdit, a modified fork of [Mud](https://github.com/joseph/mud) by
 > Joseph Pearson.** It adds a source editor (Space to edit, Escape to save and
 > go back, Mac and Emacs keys), a start window with recent documents, New
-> Document, and the C key to comment on the paragraph under the pointer. It is
-> not affiliated with or supported by Mud's author. Source only: for a
-> ready-made app, get the original. Same license, see
-> [Doc/LICENSE.md](Doc/LICENSE.md).
+> Document, the C key to comment on the paragraph under the pointer, and editing
+> files on another machine, over SSH or from a link. It is not affiliated with or supported by
+> Mud's author. Source only: for a ready-made app, get the original. Same
+> license, see [Doc/LICENSE.md](Doc/LICENSE.md).
 
 > Status: Active development
 
